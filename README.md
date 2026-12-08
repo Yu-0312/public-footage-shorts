@@ -34,13 +34,17 @@ python3 scripts/make_short.py examples/perseverance.json                  # 輸�
 
 `examples/` 裡有兩份實際用過的 spec。素材沒有放在這個 repo 裡，請依 `examples/SOURCES.md` 自行從 NASA 下載到 `raw/`。
 
-| spec | 成片 | 長度 |
-| --- | --- | --- |
-| `examples/artemis_ii.json` | Artemis II：月亮對你來說是什麼 | 66 秒 |
-| `examples/perseverance.json` | 毅力號登陸火星 | 62 秒 |
+兩支成片放在 [Release · demos-v1](https://github.com/Yu-0312/public-footage-shorts/releases/tag/demos-v1)，1080×1920、30 fps，點連結即可下載觀看（影片不進 repo，clone 保持輕量）。
+
+| 縮圖 | spec | 成片 | 長度 |
+| --- | --- | --- | --- |
+| <img src="examples/artemis_ii.jpg" width="180"> | `examples/artemis_ii.json` | [Artemis II：月亮對你來說是什麼](https://github.com/Yu-0312/public-footage-shorts/releases/download/demos-v1/artemis-ii-moon-9x16.mp4) | 66 秒 |
+| <img src="examples/perseverance.jpg" width="180"> | `examples/perseverance.json` | [毅力號登陸火星](https://github.com/Yu-0312/public-footage-shorts/releases/download/demos-v1/perseverance-mars-landing-9x16.mp4) | 62 秒 |
+
+影片縮圖就是成片截圖；片尾的署名卡與「AI（Claude）剪輯」標示都留在影片裡。
 
 ## 素材授權提醒
 
 NASA 影像一般不受美國著作權保護，但：要註明來源；不能暗示 NASA 背書；NASA 徽章不是公有領域；現任太空人的肖像不能用於商業廣告；AI 產出要標示。詳見 [NASA 媒體使用規範](https://www.nasa.gov/nasa-brand-center/images-and-media/)。用這個 Skill 做出的影片，預設只適合非商業的教育與分享用途。
 
-這個 repo 不包含任何 NASA 影片檔。
+這個 repo 不含任何 NASA 素材影片檔（成片放在 Release，`examples/` 的縮圖是成片截圖）。
