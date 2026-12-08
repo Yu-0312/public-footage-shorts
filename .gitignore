@@ -1,0 +1,10 @@
+# footage, renders and temp files stay out of the repo
+raw/
+out/
+work/
+*.mp4
+*.mov
+*.wav
+*.tmp.mp4
+__pycache__/
+.DS_Store

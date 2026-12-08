@@ -1,0 +1,244 @@
+{
+ "output": "out/Artemis_II_月亮對你來說是什麼_9x16.mp4",
+ "media_dir": "raw",
+ "segments": [
+  {
+   "file": "nasa_02_launch_slowmo.mp4",
+   "in": 36.0,
+   "out": 43.4,
+   "kind": "silent",
+   "fade": 0.5
+  },
+  {
+   "file": "nasa_03_orion_liftoff.mp4",
+   "in": 20.0,
+   "out": 26.4,
+   "kind": "rotate",
+   "crop": [
+    760,
+    608,
+    160,
+    0
+   ],
+   "fade": 0.6,
+   "transition": "fadeblack"
+  },
+  {
+   "file": "nasa_01_crew_talks.mp4",
+   "in": 2.1,
+   "out": 9.45,
+   "kind": "box",
+   "fade": 0.3
+  },
+  {
+   "file": "nasa_01_crew_talks.mp4",
+   "in": 29.75,
+   "out": 42.05,
+   "kind": "box",
+   "fade": 0.3
+  },
+  {
+   "file": "nasa_01_crew_talks.mp4",
+   "in": 89.0,
+   "out": 99.58,
+   "kind": "box",
+   "fade": 0.3
+  },
+  {
+   "file": "nasa_01_crew_talks.mp4",
+   "in": 111.62,
+   "out": 124.3,
+   "kind": "box",
+   "fade": 0.8
+  },
+  {
+   "file": "nasa_05_splashdown.mp4",
+   "in": 0.0,
+   "out": 8.6,
+   "kind": "box",
+   "volume": 0.6,
+   "fade": 1.0
+  },
+  {
+   "kind": "card",
+   "dur": 4.5
+  }
+ ],
+ "titles": [
+  {
+   "style": "KICK",
+   "at": "S0+0.4",
+   "until": "E0+0.1",
+   "text": "ARTEMIS II · 2026",
+   "mv": 300
+  },
+  {
+   "style": "TITLE",
+   "at": "S0+0.9",
+   "until": "E0+0.1",
+   "text": "睽違 50 多年\\N人類再次飛向月球",
+   "mv": 370
+  },
+  {
+   "style": "KICK",
+   "at": "S1+0.4",
+   "until": "E1+0.3",
+   "text": "ORION 太空船機上鏡頭",
+   "mv": 120
+  },
+  {
+   "style": "TITLE",
+   "at": "S1+0.6",
+   "until": "E1+0.3",
+   "text": "2026.04.01 升空",
+   "mv": 175
+  },
+  {
+   "style": "KICK",
+   "at": "S2+0.3",
+   "until": "E5+0.2",
+   "text": "四位太空人，談月亮",
+   "mv": 390
+  },
+  {
+   "style": "TITLE",
+   "at": "S2+0.5",
+   "until": "E5+0.2",
+   "text": "月亮對你來說是什麼？",
+   "mv": 450
+  },
+  {
+   "style": "KICK",
+   "at": "S6+0.6",
+   "until": "E6+0.4",
+   "text": "2026.04.10 · 聖地牙哥外海",
+   "mv": 370
+  },
+  {
+   "style": "TITLE",
+   "at": "S6+0.8",
+   "until": "E6+0.4",
+   "text": "濺落，平安回家",
+   "mv": 430
+  },
+  {
+   "style": "KICK",
+   "at": "S7+0.5",
+   "until": "END",
+   "text": "ARTEMIS II · 2026.04.01 – 04.10",
+   "mv": 760
+  },
+  {
+   "style": "TITLE",
+   "at": "S7+0.8",
+   "until": "END",
+   "text": "下次抬頭看月亮\\N想起這趟旅程",
+   "mv": 830
+  },
+  {
+   "style": "CREDIT",
+   "at": "S7+1.2",
+   "until": "END",
+   "text": "影像與聲音：NASA　｜　AI（Claude）剪輯，非 NASA 官方製作",
+   "mv": 220
+  }
+ ],
+ "subs": [
+  {
+   "seg": 2,
+   "in": 2.57,
+   "out": 3.97,
+   "zh": "月亮對我來說……",
+   "en": "Oh, the moon to me."
+  },
+  {
+   "seg": 2,
+   "in": 3.97,
+   "out": 5.41,
+   "zh": "它就是那個……",
+   "en": "It's that thing..."
+  },
+  {
+   "seg": 2,
+   "in": 5.41,
+   "out": 9.24,
+   "zh": "把我和生命中所有人\\N連在一起的東西",
+   "en": "...it's the thing that connects me together with all the other humans in my life."
+  },
+  {
+   "seg": 3,
+   "in": 29.96,
+   "out": 32.1,
+   "zh": "這是地球上生命的連結",
+   "en": "And it's a connection of life on Earth."
+  },
+  {
+   "seg": 3,
+   "in": 32.1,
+   "out": 34.03,
+   "zh": "我們都能抬頭看見那輪月亮",
+   "en": "We can all look up and see that moon."
+  },
+  {
+   "seg": 3,
+   "in": 34.03,
+   "out": 35.87,
+   "zh": "它代表著歷史",
+   "en": "It represents history."
+  },
+  {
+   "seg": 3,
+   "in": 35.87,
+   "out": 37.4,
+   "zh": "它是一塊「見證板」",
+   "en": "It is a witness plate."
+  },
+  {
+   "seg": 3,
+   "in": 37.4,
+   "out": 41.78,
+   "zh": "月球上發生過的一切\\N至今都還寫在它身上",
+   "en": "Everything that's ever happened to the moon is still written on the moon."
+  },
+  {
+   "seg": 4,
+   "in": 89.49,
+   "out": 92.63,
+   "zh": "我們一輩子看到的\\N都是月亮的同一面",
+   "en": "We all have seen the same side of the moon"
+  },
+  {
+   "seg": 4,
+   "in": 92.63,
+   "out": 94.86,
+   "zh": "只是光影各有不同",
+   "en": "in different lighting conditions our whole lives."
+  },
+  {
+   "seg": 4,
+   "in": 94.86,
+   "out": 99.53,
+   "zh": "所以它很熟悉\\N靠近時卻又有點陌生",
+   "en": "And so it seems very familiar to us, but it's also kind of unknown when we get up close."
+  },
+  {
+   "seg": 5,
+   "in": 111.78,
+   "out": 118.65,
+   "zh": "它是一個象徵\\N存在我們每個人心中",
+   "en": "It's just the epitome of a symbol of both, something that's in each of our hearts."
+  },
+  {
+   "seg": 5,
+   "in": 118.65,
+   "out": 122.86,
+   "zh": "但它也代表著\\N探索與追尋",
+   "en": "But this also represents exploration and reaching."
+  }
+ ],
+ "music": {
+  "loud_until": "S2",
+  "loud_from": "S6",
+  "bed": 0.28
+ }
+}

@@ -1,0 +1,299 @@
+{
+ "output": "out/Perseverance_毅力號登陸火星_9x16.mp4",
+ "media_dir": "raw",
+ "layout": {
+  "sub_zh_top": 1385,
+  "sub_en_bottom": 250
+ },
+ "segments": [
+  {
+   "file": "nasa_mars_landing.mp4",
+   "in": 17.15,
+   "out": 27.0,
+   "kind": "crop",
+   "crop": [
+    620,
+    500,
+    650,
+    100
+   ],
+   "fade": 0.4
+  },
+  {
+   "file": "nasa_mars_landing.mp4",
+   "in": 26.6,
+   "out": 44.5,
+   "kind": "crop",
+   "crop": [
+    750,
+    600,
+    283,
+    0
+   ],
+   "fade": 0.25
+  },
+  {
+   "file": "nasa_mars_landing.mp4",
+   "in": 133.15,
+   "out": 139.12,
+   "kind": "crop",
+   "crop": [
+    750,
+    600,
+    283,
+    0
+   ],
+   "fade": 0.3
+  },
+  {
+   "file": "nasa_mars_landing.mp4",
+   "in": 148.65,
+   "out": 159.3,
+   "kind": "crop",
+   "crop": [
+    750,
+    600,
+    283,
+    0
+   ],
+   "fade": 0.3
+  },
+  {
+   "file": "nasa_mars_landing.mp4",
+   "in": 172.0,
+   "out": 178.1,
+   "kind": "crop",
+   "crop": [
+    460,
+    340,
+    94,
+    372
+   ],
+   "fade": 0.3
+  },
+  {
+   "file": "nasa_mars_landing.mp4",
+   "in": 188.6,
+   "out": 193.0,
+   "kind": "box",
+   "fade": 0.3
+  },
+  {
+   "file": "nasa_mars_landing.mp4",
+   "in": 192.7,
+   "out": 198.2,
+   "kind": "box",
+   "fade": 1.0
+  },
+  {
+   "kind": "card",
+   "dur": 4.5
+  }
+ ],
+ "titles": [
+  {
+   "style": "KICK",
+   "at": "S0+0.3",
+   "until": "E0+0.2",
+   "text": "PERSEVERANCE · 2021.02.18",
+   "mv": 250
+  },
+  {
+   "style": "TITLE",
+   "at": "S0+0.6",
+   "until": "E0+0.2",
+   "text": "毅力號登陸火星",
+   "mv": 300
+  },
+  {
+   "style": "KICK",
+   "at": "S1+0.2",
+   "until": "E4+0.2",
+   "text": "探測車機上鏡頭 · 控制中心實況",
+   "mv": 250,
+   "fad": [
+    400,
+    400
+   ]
+  },
+  {
+   "style": "TITLE",
+   "at": "S1+0.4",
+   "until": "E4+0.2",
+   "text": "最後的下降",
+   "mv": 300,
+   "fad": [
+    400,
+    400
+   ]
+  },
+  {
+   "style": "KICK",
+   "at": "S5+0.1",
+   "until": "E6+0.4",
+   "text": "傑澤羅撞擊坑",
+   "mv": 250
+  },
+  {
+   "style": "TITLE",
+   "at": "S5+0.2",
+   "until": "E6+0.4",
+   "text": "觸地",
+   "mv": 300
+  },
+  {
+   "style": "KICK",
+   "at": "S7+0.5",
+   "until": "END",
+   "text": "PERSEVERANCE · 2021.02.18",
+   "mv": 760
+  },
+  {
+   "style": "TITLE",
+   "at": "S7+0.8",
+   "until": "END",
+   "text": "安全抵達火星\\N開始尋找生命的痕跡",
+   "mv": 830
+  },
+  {
+   "style": "CREDIT",
+   "at": "S7+1.2",
+   "until": "END",
+   "text": "影像與聲音：NASA/JPL-Caltech　｜　AI（Claude）剪輯，非 NASA 官方製作",
+   "mv": 220
+  }
+ ],
+ "subs": [
+  {
+   "seg": 0,
+   "in": 17.81,
+   "out": 19.38,
+   "zh": "導航確認",
+   "en": "The navigation has confirmed"
+  },
+  {
+   "seg": 0,
+   "in": 19.38,
+   "out": 20.85,
+   "zh": "降落傘已經打開",
+   "en": "that the parachute has deployed"
+  },
+  {
+   "seg": 0,
+   "in": 20.85,
+   "out": 24.48,
+   "zh": "速度正在大幅下降",
+   "en": "and we are seeing significant deceleration in the velocity."
+  },
+  {
+   "seg": 0,
+   "in": 24.48,
+   "out": 26.6,
+   "zh": "目前速度每秒 450 公尺",
+   "en": "Her current velocity is 450 meters per second"
+  },
+  {
+   "seg": 1,
+   "in": 27.77,
+   "out": 31.08,
+   "zh": "距離火星表面\\N大約 12 公里",
+   "en": "at an altitude of about 12 kilometers from the surface of Mars."
+  },
+  {
+   "seg": 1,
+   "in": 33.29,
+   "out": 34.85,
+   "zh": "（隔熱罩分離）",
+   "en": "Heat shield sep."
+  },
+  {
+   "seg": 1,
+   "in": 34.85,
+   "out": 37.68,
+   "zh": "毅力號已減速到次音速",
+   "en": "Perseverance is now slowed to subsonic speeds"
+  },
+  {
+   "seg": 1,
+   "in": 37.68,
+   "out": 39.63,
+   "zh": "隔熱罩已經分離",
+   "en": "and the heat shield has been separated."
+  },
+  {
+   "seg": 1,
+   "in": 39.63,
+   "out": 44.45,
+   "zh": "雷達和攝影機\\N第一次看見地面",
+   "en": "This allows both the radar and the cameras to get their first look at the surface."
+  },
+  {
+   "seg": 2,
+   "in": 133.63,
+   "out": 136.55,
+   "zh": "確認背殼已經分離",
+   "en": "We have confirmation that the back shell has separated."
+  },
+  {
+   "seg": 2,
+   "in": 136.55,
+   "out": 139.1,
+   "zh": "正在進行轉向機動",
+   "en": "We are currently performing the divert maneuver."
+  },
+  {
+   "seg": 3,
+   "in": 149.25,
+   "out": 152.58,
+   "zh": "地形相對導航完成",
+   "en": "We have completed our terrain relative navigation."
+  },
+  {
+   "seg": 3,
+   "in": 152.58,
+   "out": 155.43,
+   "zh": "目前速度每秒約 30 公尺",
+   "en": "Current speed is about 30 meters per second."
+  },
+  {
+   "seg": 3,
+   "in": 155.43,
+   "out": 159.14,
+   "zh": "距離火星表面\\N大約 300 公尺",
+   "en": "Altitude of about 300 meters off the surface of Mars."
+  },
+  {
+   "seg": 4,
+   "in": 172.5,
+   "out": 174.0,
+   "zh": "空中吊車開始動作",
+   "en": "Sky crane maneuver has started"
+  },
+  {
+   "seg": 4,
+   "in": 176.26,
+   "out": 177.95,
+   "zh": "離地大約 20 公尺",
+   "en": "about 20 meters off the surface."
+  },
+  {
+   "seg": 5,
+   "in": 188.99,
+   "out": 191.23,
+   "zh": "確認觸地！",
+   "en": "Touchdown confirmed."
+  },
+  {
+   "seg": 6,
+   "in": 192.06,
+   "out": 197.6,
+   "zh": "毅力號安全降落在火星上\\N準備開始尋找古老生命的痕跡",
+   "en": "Perseverance safely on the surface of Mars, ready to begin seeking the signs of past life."
+  }
+ ],
+ "music": {
+  "loud_until": "S0+1.5",
+  "loud_from": "S5+2.0",
+  "bed": 0.22
+ }
+}

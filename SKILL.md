@@ -1,0 +1,86 @@
+---
+name: public-footage-shorts
+description: Edit a vertical (9:16) short with bilingual 繁中/English subtitles from public-domain or openly licensed online footage (NASA etc.): find, license-check, download, cut, smooth transitions, music, export.
+---
+
+# 公開素材直式短片剪輯流程
+
+用網路上可合法傳播的影片素材，剪出一支 45～70 秒、9:16、繁中＋英文雙語字幕的短片。所有剪接在一次 FFmpeg 編碼中完成，規格寫在一份 JSON（spec）裡，改片＝改 spec 重跑。
+
+這個 Skill 的工具都在 `scripts/`：
+
+| 檔案 | 用途 |
+| --- | --- |
+| `scripts/make_short.py` | spec → 成片（版型、溶接、交叉淡化、配樂、字幕、淡出），一次編碼 |
+| `scripts/cut_energy.py` | 量人聲頻段音量，找不會切到字的剪點 |
+| `scripts/contact_sheet.sh` | 做帶時間碼的縮圖牆，讓 Claude 看素材挑畫面 |
+
+範例 spec 在 `examples/`。
+
+## 0. 先講清楚的事
+- 只用可以公開傳播的素材。每支素材都要記下：來源網址、製作單位、授權條件。
+- 預設影片用途是「非商業、教育／分享」。使用者若要拿去做廣告、業配、商品，先停下來告訴他限制。
+- 每支成片最後都要有署名卡：素材來源＋「AI（Claude）剪輯，非原單位官方製作」。
+
+## 1. 找素材與確認授權
+
+首選 NASA（影像大多不受美國著作權保護，有官方字幕）：
+- 搜尋：`https://images-api.nasa.gov/search?media_type=video&q=<關鍵字>`
+- 各解析度：`https://images-api.nasa.gov/asset/<nasa_id>`（~orig / ~large / ~medium / ~mobile .mp4）
+- 官方字幕：`https://images-api.nasa.gov/captions/<nasa_id>` → 回傳 SRT 位置。有它就不用 Whisper，時間碼也更準。
+- 檔案：`https://images-assets.nasa.gov/video/<id>/<id>~medium.mp4`（id 要 URL encode）
+
+NASA 規則（https://www.nasa.gov/nasa-brand-center/images-and-media/）：
+- 註明來源（NASA，或描述裡寫的署名，例如 NASA/JPL-Caltech；Webb 影像是 NASA, ESA, CSA, STScI）。
+- 不可暗示 NASA 背書；NASA 徽章與標準字不是公有領域：標題不要寫成像官方出品（例如不要用「NASA ○○」當片頭），不要用片尾的 NASA 徽章卡。
+- 現任太空人／員工的姓名、肖像不可用於商業產品或廣告。
+- AI 產出要標示，不可說「NASA 審核過」。
+- 描述或畫面標註其他著作權人（如 ©某機構）的素材不要用。
+
+其他可用來源：維基共享資源（逐檔看授權）、Pexels／Pixabay（看各站授權）、Blender 開放電影（CC BY，標作者）。不要搬 YouTube 上別人的影片。
+
+## 2. 下載
+- 本機 Claude Code：直接 `curl -L -o raw/<name>.mp4 <url>`。
+- 若 shell 連不到素材網站：用使用者的瀏覽器下載（在頁面內 fetch 成 blob → `<a download>` 點擊），存到「下載項目」，再搬進 `raw/`。下載前跟使用者確認檔名、來源、大小。連續下載可能被瀏覽器擋，失敗兩次就停下來請使用者檢查瀏覽器的下載提示。
+- ~medium 通常是 1080 或 1280 寬，夠做直式版面；~mobile 可能只有 320×180，太糊就不要用。
+- 原檔放 `raw/` 永不修改。
+
+## 3. 看素材、挑片段
+- 每支素材做縮圖牆：`scripts/contact_sheet.sh raw/clip.mp4 5`，Claude 看圖挑畫面。
+- 用 ffprobe 查解析度、長度、有沒有聲音（volumedetect 平均 -91dB = 無聲）。
+- 畫中畫版面（一個畫面裡有好幾格）：抽全解析度單格，量出要的那一格座標，用 `crop` 版型。
+- 側裝鏡頭（畫面橫躺）：裁掉黑邊後轉 90 度，用 `rotate` 版型。
+- 挑 4～6 段有話的片段（每段 6～12 秒），搭 1～2 段無聲 B-roll 當開場。
+
+## 4. 找剪點（不吃字）
+字幕時間碼只是大概；底下有配樂時 silencedetect 會失效。用 `scripts/cut_energy.py raw/talk.mp4 9.45 29.75 42.05` 量每個預計剪點前後的人聲頻段音量，剪在最近的低谷。
+
+- 每段頭尾各留 0.2～0.7 秒沒人說話的「手把」。兩句只隔 0.1 秒的地方不要切，換一句。
+- 同一支素材連續、只是換版面：下一段 in = 上一段 out − fade，交疊的是同一段聲音，不會重音。
+- 字幕若有明顯聽打錯誤（例如 sands 應為 signs），英文照正確內容寫。
+
+## 5. 寫 spec、預覽、輸出
+spec 格式見 `scripts/make_short.py` 開頭說明與 `examples/`。
+
+- 版型 kind：box（16:9 置中＋模糊放大背景，保留原音）、silent（box 但靜音）、crop（裁畫中畫的一格，fg_top 控制位置）、rotate（側裝鏡頭轉直）、card（深色結尾卡）。
+- 時間寫法："S<i>+x" 第 i 段開始、"E<i>-x" 第 i 段結束、"END-x" 片尾。
+- 畫面很高時（crop、rotate）調 layout 把字幕移到畫面下方，避免蓋到。
+- 先 `python3 scripts/make_short.py spec.json --preview 3,20,40` 看最滿的幾格（存在 `work/`），再正式輸出 `python3 scripts/make_short.py spec.json`。
+
+## 6. 讓剪點不明顯（腳本已內建，調參數時記得原則）
+1. 留手把（第 4 步）。
+2. 畫面溶接：同段落 0.25～0.4 秒；大段落轉換 0.6 秒 fadeblack；最後一段接結尾卡 0.8～1.0 秒。
+3. 聲音交叉淡化長度＝畫面溶接長度（xfade 與 acrossfade 同 duration），否則每過一個剪點就多一點不同步。
+4. 全片一條連續配樂：開場、結尾大聲，中段 bed 0.2～0.3；sidechaincompress（ratio 3、release 900）讓人聲自動壓低它，不要用重壓縮以免「抽氣」。配樂只用乾淨的和弦與撥弦，不加噪音底、不刻意失諧。
+5. 標題常駐跨過剪點當視覺錨點。
+6. 結尾不要硬停：溶接到結尾卡 → 畫面最後 1.2 秒淡出黑、聲音最後 2.5 秒淡出、配樂最後一個和弦回到主和弦延長。
+7. 文字一律用固定座標（\an8\pos），否則字幕引擎會在轉場時把重疊的字推開。
+
+## 7. 驗收（用數字，不靠感覺）
+- 抽 4～6 格（開場、最滿的字幕、每種版型、結尾卡）看字有沒有蓋到臉、被推開、看不清。
+- 響度：`ffmpeg -i out.mp4 -af ebur128 -f null -` → Integrated 約 -14 LUFS。
+- 每個剪點前後 ±0.3 秒、相鄰 50ms 的最大音量跳動：硬切常見 10～18 dB，處理後應在 3～5 dB；若仍高，看是不是原片的自然停頓。
+- 最後 3 秒音量要平順下降；blackdetect 確認中間沒有意外黑畫面。
+- 交付時附上素材清單：每支素材的 nasa_id／網址、署名、授權條件、用途限制。
+
+需要：ffmpeg（含 libass）、Python 3＋numpy、Noto Sans CJK TC 字型。
