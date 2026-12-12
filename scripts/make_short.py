@@ -12,7 +12,9 @@ Spec (all times in seconds):
     {"file": "talk.mp4",   "in": 2.1,  "out": 9.45, "kind": "box",    "fade": 0.3, "transition": "fade"},
     {"kind": "card", "dur": 4.0}                  # closing card (text comes from titles)
   ],
-  # kind: box = 16:9 centred on a blurred copy (keeps its audio) | silent = box, muted
+  # audio: every kind keeps the source audio except "silent" or an explicit "mute": true
+  #        (a source with no audio track is reported and plays music only)
+  # kind: box = 16:9 centred on a blurred copy | silent = box, muted
   #       rotate = crop [crop] then turn 90° clockwise — only for footage that lies sideways even in a player
   #                (side-mounted cameras); phone rotation metadata is applied automatically, do not use rotate for it
   #       crop = crop [w,h,x,y] (one panel of a picture-in-picture layout), fit width, top at fg_top
@@ -21,10 +23,14 @@ Spec (all times in seconds):
   # Footage: any format. Phone files (HDR, 10-bit, VFR, rotation, no audio) are fixed automatically
   # by prep_media.py before cutting; crop coordinates are measured on the picture as a player shows it.
   # Same-source continuation across a layout change: next "in" = previous "out" - fade, so the overlap is identical audio
-  "subs":   [{"seg": 1, "in": 2.57, "out": 3.97, "zh": "中文", "en": "English"}],   # source-clip times
+  # "in"/"out" = time in the ORIGINAL SOURCE FILE (same axis as the segment's in/out), NOT seconds
+  # inside the segment. Must fall within that segment's [in, out]; checked, bad values stop the render.
+  "subs":   [{"seg": 1, "in": 2.57, "out": 3.97, "zh": "中文", "en": "English"}],
   "titles": [{"style": "TITLE", "at": "S0+0.9", "until": "E0", "text": "第一行\\N第二行", "mv": 370}],
+  # "mv" = pixels; TITLE / KICK are measured FROM THE TOP, CREDIT is measured FROM THE BOTTOM.
   # at/until: "S<i>+x" start of segment i, "E<i>-x" end of segment i, "END-x" end of video
-  "music":  {"loud_until": "S2", "loud_from": "S6", "bed": 0.3}      # where the music sits low
+  "music":  {"loud_until": "S2", "loud_from": "S6", "bed": 0.3},    # where the music sits low
+  # "ambience_boost": 1.35   # floor for segments that keep their sound; raise it if the source is very quiet
 }
 """
 import json, os, re, subprocess, sys, wave
@@ -40,13 +46,26 @@ LAY = spec.get("layout", {})
 ZH_TOP, EN_BOTTOM = LAY.get("sub_zh_top", 1300), LAY.get("sub_en_bottom", 300)
 
 # ---------- timeline ----------
+def fatal(msg):
+    raise SystemExit("spec 錯誤：" + msg)
+
 for s in SEGS:
     s["dur"] = s["dur"] if s["kind"] == "card" else s["out"] - s["in"]
+    if s.get("out", 0) <= s.get("in", 0) and s["kind"] != "card":
+        fatal(f'段落 out（{s["out"]}）必須大於 in（{s["in"]}）：{s.get("file")}')
+# fade 一律補 0，且不能吃掉段落太多（否則下一段時間軸會倒退、xfade 會拿到負 offset）
+for i, s in enumerate(SEGS):
+    fd = s.get("fade") or 0
+    if fd and s["kind"] == "card" and i == len(SEGS) - 1:
+        fd = 0                       # 最後一張卡沒有「下一段」，它的 fade 不生效
+    s["fade"] = max(0.0, min(float(fd), 0.4 * s["dur"])) if s["dur"] > 0 else 0.0
 starts, t = [], 0.0
 for s in SEGS:
-    starts.append(t); t += s["dur"] - (s.get("fade") or 0)
+    starts.append(t); t += s["dur"] - s["fade"]
+    if s["dur"] - s["fade"] <= 0:
+        fatal("段落長度扣掉 fade 後必須大於 0：第 %d 段" % len(starts))
 TOTAL = t
-ends = [starts[i] + s["dur"] - (s.get("fade") or 0) for i, s in enumerate(SEGS)]
+ends = [starts[i] + s["dur"] - s["fade"] for i, s in enumerate(SEGS)]
 
 def when(x):
     if isinstance(x, (int, float)): return float(x)
@@ -85,15 +104,37 @@ def add(style, a, b, text, mv=0, fade=(250, 250)):
     ev.append(f"Dialogue: 0,{ts(a)},{ts(b)},{style},,0,0,0,,{{{pos}\\fad({fade[0]},{fade[1]})}}{text}")
 for tt in spec.get("titles", []):
     add(tt["style"], when(tt["at"]), when(tt["until"]), tt["text"], tt.get("mv", 0), tuple(tt.get("fad", (350, 400))))
-for s in spec.get("subs", []):
-    seg = SEGS[s["seg"]]; o = starts[s["seg"]] - seg["in"]
+for n, s in enumerate(spec.get("subs", []), 1):
+    j = s.get("seg")
+    if not isinstance(j, int) or not 0 <= j < len(SEGS):
+        fatal(f"第 {n} 句字幕的 seg 指到不存在的段落：{j}")
+    seg = SEGS[j]
+    if seg["kind"] == "card":
+        fatal(f"第 {n} 句字幕掛在結尾卡（第 {j} 段）上，卡片上不會有字幕")
+    # subs 的時間是「原始素材檔」時間軸，不是段落內秒數
+    if not (s["in"] < s["out"]):
+        fatal(f'第 {n} 句字幕 in（{s["in"]}）必須小於 out（{s["out"]}）')
+    if s["in"] < seg["in"] or s["out"] > seg["out"]:
+        fatal(f'第 {n} 句字幕 {s["in"]}–{s["out"]} 超出第 {j} 段「{seg["file"]}」的 {seg["in"]}–{seg["out"]}'
+              "（subs 是原始檔時間軸，不是段落內秒數）")
+    o = starts[j] - seg["in"]
     add("ZH", s["in"] + o, s["out"] + o, s["zh"], 0, (120, 120))
     if s.get("en"): add("EN", s["in"] + o, s["out"] + o, s["en"], 0, (120, 120))
 open(f"{W}/subs.ass", "w").write(head + "\n".join(ev) + "\n")
 
 # ---------- music: clean pad + soft plucks, low in the middle, resolves and fades at the end ----------
 mu = spec.get("music", {})
-loud_until, loud_from, bed = when(mu.get("loud_until", "S1")), when(mu.get("loud_from", f"S{len(SEGS)-1}")), mu.get("bed", 0.3)
+# 只有一段（或兩段很短）時，預設的「中段小聲」區間會反向，gain 曲線就非單調、np.interp 會亂插
+_last = f"S{max(0, len(SEGS) - 1)}"
+loud_until = when(mu.get("loud_until", f"S{min(1, len(SEGS) - 1)}"))
+loud_from = when(mu.get("loud_from", _last))
+bed = mu.get("bed", 0.3)
+if not loud_until < loud_from:
+    loud_until, loud_from = min(loud_until, loud_from), max(loud_until, loud_from)
+if loud_from - loud_until < 2.0:          # 沒有足夠空間做「小聲的中段」，就不要做
+    loud_until = loud_from = TOTAL / 2
+if TOTAL <= 3.0:
+    loud_until = loud_from = TOTAL * 0.6
 sr = 48000; tt_ = np.arange(int(sr * (TOTAL + 0.5))) / sr
 prog = [[220.0, 261.63, 329.63], [174.61, 220.0, 261.63], [196.0, 261.63, 329.63], [196.0, 246.94, 293.66]]  # Am F C G
 bass = [110.0, 87.31, 130.81, 98.0]
@@ -109,8 +150,12 @@ for i in range(nb):
     for j, f in enumerate(ch + [ch[1] * 2] if not last else [ch[0] * 2]):   # soft plucks
         p0 = s0 + j * bar / 4; pm = (tt_ >= p0) & (tt_ < p0 + 2.0); px = tt_[pm] - p0
         out[pm] += (np.sin(2 * np.pi * f * 2 * px) + 0.2 * np.sin(2 * np.pi * f * 4 * px)) * np.exp(-px * 2.6) * 0.12 * np.minimum(1, px / 0.01)
-gain = np.interp(tt_, [0, 1.5, loud_until - 1.0, loud_until + 1.5, loud_from - 1.5, loud_from + 0.5, TOTAL - 3.0, TOTAL],
-                      [0, 1, 1, bed, bed, 0.9, 0.9, 0])
+xp = np.array([0, 1.5, loud_until - 1.0, loud_until + 1.5, loud_from - 1.5, loud_from + 0.5, TOTAL - 3.0, TOTAL], float)
+fp = np.array([0, 1, 1, bed, bed, 0.9, 0.9, 0], float)
+xp = np.clip(xp, 0, max(TOTAL, 1e-3))
+xp = np.maximum.accumulate(xp)            # np.interp 要求 xp 遞增，否則會靜默亂插
+keep = np.concatenate(([True], np.diff(xp) > 1e-6))
+gain = np.interp(tt_, xp[keep], fp[keep])
 out = out * gain; out /= np.abs(out).max() + 1e-9; out *= 0.5
 with wave.open(f"{W}/music.wav", "wb") as w:
     w.setnchannels(2); w.setsampwidth(2); w.setframerate(sr)
@@ -127,11 +172,15 @@ if "--preview" in sys.argv:
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from prep_media import prepare
 print("素材檢查：")
-MEDIA = {}
+MEDIA, HAVE_AUDIO = {}, {}
 for s in SEGS:
     if s["kind"] != "card" and s["file"] not in MEDIA:
         MEDIA[s["file"]] = prepare(os.path.join(MD, s["file"]), f"{W}/media")
-inputs, fc = [], []
+        p = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "a", "-show_entries", "stream=index",
+                            "-of", "csv=p=0", MEDIA[s["file"]]], capture_output=True, text=True)
+        HAVE_AUDIO[s["file"]] = bool(p.stdout.strip())
+inputs, fc, NO_AUDIO_SEGS = [], [], []
+AMB_VOL = float(spec.get("ambience_boost", 1.35))   # quiet ambience (waves, wind) gets at least this much
 for i, s in enumerate(SEGS):
     d = s["dur"]
     if s["kind"] == "card":
@@ -154,11 +203,19 @@ for i, s in enumerate(SEGS):
         fc.append(f"[{i}:v]scale=1080:-2,crop=1080:min(ih\\,608),pad=1080:608:(ow-iw)/2:(oh-ih)/2,setsar=1,fps=30,split[o{i}][p{i}];"
                   f"[o{i}]scale=-2:1920,crop=1080:1920,boxblur=40:2,eq=brightness=-0.2:saturation=0.8[bg{i}];"
                   f"[bg{i}][p{i}]overlay=0:{FG_Y},format=yuv420p,settb=1/30[v{i}]")
-    if s["kind"] in ("silent", "rotate") or s.get("mute"):
+    if s["kind"] == "silent" or s.get("mute"):
+        fc.append(f"anullsrc=r=48000:cl=stereo,atrim=0:{d}[a{i}]")
+    elif not HAVE_AUDIO.get(s["file"], True):
+        NO_AUDIO_SEGS.append(i)
         fc.append(f"anullsrc=r=48000:cl=stereo,atrim=0:{d}[a{i}]")
     else:
         vol = s.get("volume", 1.0)
+        # 音量小的環境音（浪聲、風聲、街聲）先補回一段，否則接上人聲段落會被 loudnorm 壓到聽不見
+        if vol < 1.0: vol = max(float(vol), AMB_VOL)
         fc.append(f"[{i}:a]aresample=48000,aformat=channel_layouts=stereo,atrim=0:{d},asetpts=PTS-STARTPTS,volume={vol}[a{i}]")
+if NO_AUDIO_SEGS:
+    print("  ⚠ 這些段落沒有音軌，只有配樂：" + "、".join(
+        f"第 {i} 段（{SEGS[i]['file']}）" for i in NO_AUDIO_SEGS))
 vprev, aprev, acc = "v0", "a0", SEGS[0]["dur"]
 for i in range(1, len(SEGS)):
     fd = SEGS[i - 1]["fade"]; off = acc - fd
@@ -169,9 +226,14 @@ for i in range(1, len(SEGS)):
 mi = len(SEGS)
 fc.append(f"[{aprev}]asplit[dlg][key]")
 fc.append(f"[{mi}:a]volume=1.0[mus]")
-fc.append("[mus][key]sidechaincompress=threshold=0.05:ratio=3:attack=40:release=900:makeup=1[duck]")
-fc.append(f"[dlg][duck]amix=inputs=2:normalize=0:duration=first,loudnorm=I=-14:TP=-1.5:LRA=11,aresample=48000,"
-          f"afade=t=out:st={TOTAL - 2.5:.3f}:d=2.5[aout]")
+# 舊版 threshold=0.05 + makeup=1：環境音一進來就把配樂全程壓低，聽起來像「只有配樂、沒有原聲」。
+# 現在只在原聲夠大時把配樂壓到 bed 以下，沒聲音的段落配樂照常跑。
+fc.append(f"[mus][key]sidechaincompress=threshold=0.12:ratio=4:attack=50:release=800,volume={mu.get('bed', 0.3):.2f}[duck]")
+_fo = max(0.0, min(2.5, TOTAL * 0.5))
+# 有音軌的段落原聲提高 2.5 dB（沒音軌的地方只有配樂，不補）
+fc.append("[dlg]volume=2.5dB[dlgv]")
+fc.append(f"[dlgv][duck]amix=inputs=2:normalize=0:duration=first,loudnorm=I=-14:TP=-1.5:LRA=11,aresample=48000,"
+          f"afade=t=out:st={max(0.0, TOTAL - _fo):.3f}:d={_fo:.3f}[aout]")
 fc.append(f"[{vprev}]ass={W}/subs.ass,fade=t=out:st={TOTAL - 1.2:.3f}:d=1.2[vout]")
 if spec.get("_preview"): fc.append("[aout]anullsink")
 open(f"{W}/graph.txt", "w").write(";\n".join(fc))

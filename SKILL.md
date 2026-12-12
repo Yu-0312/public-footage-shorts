@@ -40,6 +40,22 @@ NASA 規則（https://www.nasa.gov/nasa-brand-center/images-and-media/）：
 
 其他可用來源：維基共享資源（逐檔看授權）、Pexels／Pixabay（看各站授權）、Blender 開放電影（CC BY，標作者）。不要搬 YouTube 上別人的影片。
 
+維基共享資源一定要帶 User-Agent，不帶會被 403：
+
+```bash
+UA='public-footage-shorts/1.0 (contact: you@example.com)'
+# 搜尋：授權、作者一起拿，才知道能不能用
+curl -s -A "$UA" "https://commons.wikimedia.org/w/api.php?action=query&format=json&generator=search&gsrsearch=filetype:video%20<關鍵字>&gsrnamespace=6&gsrlimit=20&prop=imageinfo&iiprop=url|size|extmetadata&iiextmetadatafilter=License|Artist|ImageDescription"
+# 下載原檔（url 欄位就是）
+curl -L -A "$UA" -o raw/<name>.webm "<imageinfo.url>"
+```
+
+只用 License 是 public domain / CC0 / CC BY / CC BY-SA 的；`LicenseShortName` 與 `Artist`（作者）抄進素材清單。很多 .webm 是無聲檔，先確認有沒有音軌再決定用它當「有原聲」的片段。
+
+Pexels、Pixabay 不需要 API key 也能在網頁上找，但下載連結要從頁面取得；授權以各站授權頁為準（Pexels 免費可修改、不強制標示，但不可暗示背書）。
+
+**搜尋標題不可信**：標題寫「Firefly Takeoff」的可能是飛機、「Glowing Fireflies」可能是燒瓶實驗。一律先用第 3 步的縮圖牆看過畫面再決定。
+
 ## 2. 下載
 - 本機 Claude Code：直接 `curl -L -o raw/<name>.mp4 <url>`。
 - 若 shell 連不到素材網站：用使用者的瀏覽器下載（在頁面內 fetch 成 blob → `<a download>` 點擊），存到「下載項目」，再搬進 `raw/`。下載前跟使用者確認檔名、來源、大小。連續下載可能被瀏覽器擋，失敗兩次就停下來請使用者檢查瀏覽器的下載提示。
@@ -66,7 +82,7 @@ NASA 規則（https://www.nasa.gov/nasa-brand-center/images-and-media/）：
 
 ## 3. 看素材、挑片段
 - 先跑 `python3 scripts/prep_media.py raw/*`，再對它回傳的檔做縮圖牆：`scripts/contact_sheet.sh <檔案> 5`，Claude 看圖挑畫面。
-- 用 ffprobe 查解析度、長度、有沒有聲音（volumedetect 平均 -91dB = 無聲）。
+- 用 ffprobe 查解析度、長度、有沒有聲音（volumedetect 平均 -91dB = 無聲）；沒有音軌的素材只能當 B-roll，不要當「有原聲」的片段。
 - 畫中畫版面（一個畫面裡有好幾格）：抽全解析度單格，量出要的那一格座標，用 `crop` 版型。
 - 側裝鏡頭（畫面橫躺）：裁掉黑邊後轉 90 度，用 `rotate` 版型。
 - 挑 4～6 段有話的片段（每段 6～12 秒），搭 1～2 段無聲 B-roll 當開場。
@@ -81,7 +97,10 @@ NASA 規則（https://www.nasa.gov/nasa-brand-center/images-and-media/）：
 ## 5. 寫 spec、預覽、輸出
 spec 格式見 `scripts/make_short.py` 開頭說明與 `examples/`。
 
-- 版型 kind：box（16:9 置中＋模糊放大背景，保留原音）、silent（box 但靜音）、crop（裁畫中畫的一格，fg_top 控制位置）、rotate（側裝鏡頭轉直）、card（深色結尾卡）。
+- 版型 kind：box（16:9 置中＋模糊放大背景）、silent（box 但靜音）、crop（裁畫中畫的一格，fg_top 控制位置）、rotate（側裝鏡頭轉直）、card（深色結尾卡）。
+- **原音**：除了 silent 或寫了 `mute: true`，所有版型都保留素材原音。素材本身沒音軌時，終端會印出「這段只有配樂」，交付時要說明。環境音（浪聲、風聲、街聲）比人聲小很多，容易被配樂蓋掉：想要它清楚，把該段 `volume` 調到 1.2～1.5，不要只靠配樂變小。
+- **subs 的 in/out 是原始素材檔的時間軸**（跟該段的 in/out 同一條軸），不是段落內秒數。超出範圍或 in ≥ out 會直接報錯停下，不會默默吞掉。
+- 字卡 mv：TITLE／KICK 從**畫面頂端**算，CREDIT 從**畫面底部**算。
 - 時間寫法："S<i>+x" 第 i 段開始、"E<i>-x" 第 i 段結束、"END-x" 片尾。
 - 畫面很高時（crop、rotate）調 layout 把字幕移到畫面下方，避免蓋到。
 - 先 `python3 scripts/make_short.py spec.json --preview 3,20,40` 看最滿的幾格（存在 `work/`），再正式輸出 `python3 scripts/make_short.py spec.json`。
@@ -101,5 +120,9 @@ spec 格式見 `scripts/make_short.py` 開頭說明與 `examples/`。
 - 每個剪點前後 ±0.3 秒、相鄰 50ms 的最大音量跳動：硬切常見 10～18 dB，處理後應在 3～5 dB；若仍高，看是不是原片的自然停頓。
 - 最後 3 秒音量要平順下降；blackdetect 確認中間沒有意外黑畫面。
 - 交付時附上素材清單：每支素材的 nasa_id／網址、署名、授權條件、用途限制。
+- **blackdetect 會誤報**：深色海面、夜空、暗場都常被判成黑畫面，它只當提示，一定要抽格確認；中間用 `fadeblack` 轉場時，那幾秒被報成黑畫面是正常的。
 
 需要：ffmpeg（含 libass）、Python 3＋numpy、Noto Sans CJK TC 字型。
+
+- 字型先確認：`fc-list :lang=zh-Hant | head`。沒有 Noto Sans CJK TC 時 libass 會用 fallback，字可能變方塊或大小不對；macOS 用 `brew install --cask font-noto-sans-cjk-tc`，或把 Noto Sans TC 的 .otf 放進 `~/Library/Fonts`。
+- 素材是人聲以外的聲音（環境音、音樂、沒人講話）時，`cut_energy.py` 量的 300–3000 Hz 人聲頻段沒有意義——直接跳過，改用縮圖牆＋抽格決定剪點。
