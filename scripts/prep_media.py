@@ -42,7 +42,8 @@ def is_vfr(path, v):
     """Frame-to-frame spacing over the first ~10 s. Phones vary it; a CFR file does not."""
     r = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-read_intervals", "%+10",
                         "-show_entries", "packet=pts_time", "-of", "csv=p=0", path], capture_output=True, text=True)
-    pts = sorted(float(x) for x in r.stdout.split() if x not in ("", "N/A"))
+    pts = sorted(float(x) for line in r.stdout.splitlines() for x in line.split(",")[:1]
+                 if x not in ("", "N/A"))
     if len(pts) < 20:
         return abs(frac(v.get("r_frame_rate", "0")) - frac(v.get("avg_frame_rate", "0"))) > 0.05
     d = [b - a for a, b in zip(pts, pts[1:]) if b > a]
