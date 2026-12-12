@@ -13,10 +13,13 @@ Spec (all times in seconds):
     {"kind": "card", "dur": 4.0}                  # closing card (text comes from titles)
   ],
   # kind: box = 16:9 centred on a blurred copy (keeps its audio) | silent = box, muted
-  #       rotate = crop [crop] then turn 90° clockwise, fills the frame (side-mounted cameras)
+  #       rotate = crop [crop] then turn 90° clockwise — only for footage that lies sideways even in a player
+  #                (side-mounted cameras); phone rotation metadata is applied automatically, do not use rotate for it
   #       crop = crop [w,h,x,y] (one panel of a picture-in-picture layout), fit width, top at fg_top
   #       card = dark end card
   # "layout": {"sub_zh_top": 1300, "sub_en_bottom": 300}   # move subtitles clear of a tall picture
+  # Footage: any format. Phone files (HDR, 10-bit, VFR, rotation, no audio) are fixed automatically
+  # by prep_media.py before cutting; crop coordinates are measured on the picture as a player shows it.
   # Same-source continuation across a layout change: next "in" = previous "out" - fade, so the overlap is identical audio
   "subs":   [{"seg": 1, "in": 2.57, "out": 3.97, "zh": "中文", "en": "English"}],   # source-clip times
   "titles": [{"style": "TITLE", "at": "S0+0.9", "until": "E0", "text": "第一行\\N第二行", "mv": 370}],
@@ -120,6 +123,14 @@ if "--preview" in sys.argv:
     spec["_preview"] = pts
 
 # ---------- one filter graph ----------
+# every source goes through prep_media: phone HDR / 10-bit / VFR / rotation / no-audio files get a clean copy
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from prep_media import prepare
+print("素材檢查：")
+MEDIA = {}
+for s in SEGS:
+    if s["kind"] != "card" and s["file"] not in MEDIA:
+        MEDIA[s["file"]] = prepare(os.path.join(MD, s["file"]), f"{W}/media")
 inputs, fc = [], []
 for i, s in enumerate(SEGS):
     d = s["dur"]
@@ -128,7 +139,7 @@ for i, s in enumerate(SEGS):
         fc.append(f"anullsrc=r=48000:cl=stereo,atrim=0:{d}[a{i}]")
         inputs += ["-f", "lavfi", "-i", "anullsrc"]   # placeholder keeps input indexes aligned
         continue
-    inputs += ["-ss", f"{s['in']}", "-t", f"{d}", "-i", os.path.join(MD, s["file"])]
+    inputs += ["-ss", f"{s['in']}", "-t", f"{d}", "-i", MEDIA[s["file"]]]
     if s["kind"] == "rotate":
         cw, chh, cx, cy = s.get("crop", [760, 608, 160, 0])
         fc.append(f"[{i}:v]crop={cw}:{chh}:{cx}:{cy},transpose=1,setsar=1,fps=30,split[o{i}][p{i}];"

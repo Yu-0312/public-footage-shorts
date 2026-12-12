@@ -11,7 +11,8 @@ description: Edit a vertical (9:16) short with bilingual 繁中/English subtitle
 
 | 檔案 | 用途 |
 | --- | --- |
-| `scripts/make_short.py` | spec → 成片（版型、溶接、交叉淡化、配樂、字幕、淡出），一次編碼 |
+| `scripts/make_short.py` | spec → 成片（版型、溶接、交叉淡化、配樂、字幕、淡出），一次編碼；剪之前自動呼叫 prep_media |
+| `scripts/prep_media.py` | 檢查並修正素材格式（HDR、10-bit、可變幀率、旋轉、沒音軌…），沒問題的檔不動 |
 | `scripts/cut_energy.py` | 量人聲頻段音量，找不會切到字的剪點 |
 | `scripts/contact_sheet.sh` | 做帶時間碼的縮圖牆，讓 Claude 看素材挑畫面 |
 
@@ -45,8 +46,26 @@ NASA 規則（https://www.nasa.gov/nasa-brand-center/images-and-media/）：
 - ~medium 通常是 1080 或 1280 寬，夠做直式版面；~mobile 可能只有 320×180，太糊就不要用。
 - 原檔放 `raw/` 永不修改。
 
+## 2.5 素材格式：丟進 raw/ 就好，不用手動轉檔
+任何來源的影片都一樣處理，包含使用者用手機拍的。`make_short.py` 剪之前會對每支素材跑 `prep_media.py`：
+
+| 偵測到 | 自動處理 |
+| --- | --- |
+| HDR（HDR10/PQ、HLG、Dolby Vision；iPhone 預設） | 色調映射成 SDR BT.709（mobius，參考白 203 nits），不會灰白褪色 |
+| 10-bit／12-bit、4:2:2 | 轉 8-bit yuv420p |
+| 可變幀率（手機常見） | 轉固定 30fps；在播放器上讀到的時間點照樣對得上 |
+| 旋轉資訊（直拍） | 把旋轉套用到畫面，直的就是直的 |
+| 交錯掃描 | 去交錯 |
+| 沒有音軌 | 補一條靜音立體聲 |
+| 寬或高是奇數 | 改成偶數 |
+
+- 沒有任何問題的檔直接使用、不重新編碼；轉好的檔放 `work/media/`，原檔沒變就沿用。
+- 想先看報告：`python3 scripts/prep_media.py raw/* --check`。執行時把它印出的每一行轉述給使用者（例如「IMG_0412.MOV：HDR→SDR、可變幀率→30fps、套用旋轉、補靜音音軌」）。
+- 縮圖牆、`crop` 座標都量「播放器看到的畫面」（已轉正、已轉好的檔）；`rotate` 版型只給沒有旋轉資訊、在播放器裡也橫躺的畫面，手機直拍不要用。
+- ffprobe 讀不了的檔（損毀、非影片）會直接報錯並指出檔名，請使用者重新匯出。
+
 ## 3. 看素材、挑片段
-- 每支素材做縮圖牆：`scripts/contact_sheet.sh raw/clip.mp4 5`，Claude 看圖挑畫面。
+- 先跑 `python3 scripts/prep_media.py raw/*`，再對它回傳的檔做縮圖牆：`scripts/contact_sheet.sh <檔案> 5`，Claude 看圖挑畫面。
 - 用 ffprobe 查解析度、長度、有沒有聲音（volumedetect 平均 -91dB = 無聲）。
 - 畫中畫版面（一個畫面裡有好幾格）：抽全解析度單格，量出要的那一格座標，用 `crop` 版型。
 - 側裝鏡頭（畫面橫躺）：裁掉黑邊後轉 90 度，用 `rotate` 版型。
