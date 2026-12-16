@@ -223,11 +223,14 @@ print("素材檢查：")
 MEDIA, HAVE_AUDIO = {}, {}
 for s in SEGS:
     if s["kind"] != "card" and s["file"] not in MEDIA:
-        MEDIA[s["file"]] = prepare(os.path.join(MD, s["file"]), f"{W}/media")
+        raw_path = os.path.join(MD, s["file"])
+        MEDIA[s["file"]] = prepare(raw_path, f"{W}/media")
+        # prep_media 會替「沒有音軌」的檔補一條全零音軌，所以不能看轉好的檔，要看原始檔
         p = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "a", "-show_entries", "stream=index",
-                            "-of", "csv=p=0", MEDIA[s["file"]]], capture_output=True, text=True)
+                            "-of", "csv=p=0", raw_path], capture_output=True, text=True)
         HAVE_AUDIO[s["file"]] = bool(p.stdout.strip())
-inputs, fc, NO_AUDIO_SEGS = [], [], []
+inputs, fc, NO_AUDIO_SEGS, MUTED_SEGS = [], [], [], []
+SOUND_SEGS = []                                     # 真的有原聲的段落數
 AMB_VOL = float(spec.get("ambience_boost", 1.35))   # quiet ambience (waves, wind) gets at least this much
 for i, s in enumerate(SEGS):
     d = s["dur"]
@@ -252,18 +255,27 @@ for i, s in enumerate(SEGS):
                   f"[o{i}]scale=-2:1920,crop=1080:1920,boxblur=40:2,eq=brightness=-0.2:saturation=0.8[bg{i}];"
                   f"[bg{i}][p{i}]overlay=0:{FG_Y},format=yuv420p,settb=1/30[v{i}]")
     if s["kind"] == "silent" or s.get("mute"):
+        if HAVE_AUDIO.get(s["file"], False) and s["kind"] == "silent":
+            MUTED_SEGS.append(i)                    # 素材有音軌卻被標成 silent：聲音被你自己丟掉了
         fc.append(f"anullsrc=r=48000:cl=stereo,atrim=0:{d}[a{i}]")
     elif not HAVE_AUDIO.get(s["file"], True):
         NO_AUDIO_SEGS.append(i)
         fc.append(f"anullsrc=r=48000:cl=stereo,atrim=0:{d}[a{i}]")
     else:
+        SOUND_SEGS.append(i)
         vol = s.get("volume", 1.0)
         # 音量小的環境音（浪聲、風聲、街聲）先補回一段，否則接上人聲段落會被 loudnorm 壓到聽不見
         if vol < 1.0: vol = max(float(vol), AMB_VOL)
         fc.append(f"[{i}:a]aresample=48000,aformat=channel_layouts=stereo,atrim=0:{d},asetpts=PTS-STARTPTS,volume={vol}[a{i}]")
+if MUTED_SEGS:
+    print("  ⚠ 這些段落素材本身有聲音，卻被 spec 標成 silent，聲音會被歸零："
+          + "、".join(f"第 {i} 段（{SEGS[i]['file']}）" for i in MUTED_SEGS))
 if NO_AUDIO_SEGS:
-    print("  ⚠ 這些段落沒有音軌，只有配樂：" + "、".join(
-        f"第 {i} 段（{SEGS[i]['file']}）" for i in NO_AUDIO_SEGS))
+    print("  ⚠ 這些段落素材沒有音軌：" + "、".join(f"第 {i} 段（{SEGS[i]['file']}）" for i in NO_AUDIO_SEGS)
+          + ("，會放配樂" if MUSIC else "，而成片也沒有配樂"))
+if not SOUND_SEGS and not MUSIC:
+    raise SystemExit("聲音錯誤：沒有任何一段有原聲，spec 又沒寫 music，成片會完全無聲。"
+                     "要嘛改用有聲音的素材，要嘛自己生成配樂寫進 music.file，要嘛明確接受無聲片。")
 vprev, aprev, acc = "v0", "a0", SEGS[0]["dur"]
 for i in range(1, len(SEGS)):
     fd = SEGS[i - 1]["fade"]; off = acc - fd
