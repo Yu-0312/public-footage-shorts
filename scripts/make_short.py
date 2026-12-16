@@ -29,7 +29,8 @@ Spec (all times in seconds):
   "titles": [{"style": "TITLE", "at": "S0+0.9", "until": "E0", "text": "第一行\\N第二行", "mv": 370}],
   # "mv" = pixels; TITLE / KICK are measured FROM THE TOP, CREDIT is measured FROM THE BOTTOM.
   # at/until: "S<i>+x" start of segment i, "E<i>-x" end of segment i, "END-x" end of video
-  "music":  {"loud_until": "S2", "loud_from": "S6", "bed": 0.3},    # where the music sits low
+  # music: 不寫這個鍵 = 只有原聲，不加任何聲音。寫了就要有 {file: 你生成的配樂} 或吃內建合成器。
+  "music":  {"file": "music.wav", "loud_until": "S2", "loud_from": "S6", "bed": 0.3},
   # "ambience_boost": 1.35   # floor for segments that keep their sound; raise it if the source is very quiet
 }
 """
@@ -122,9 +123,16 @@ for n, s in enumerate(spec.get("subs", []), 1):
     if s.get("en"): add("EN", s["in"] + o, s["out"] + o, s["en"], 0, (120, 120))
 open(f"{W}/subs.ass", "w").write(head + "\n".join(ev) + "\n")
 
-# ---------- music: clean pad + soft plucks, low in the middle, resolves and fades at the end ----------
-mu = spec.get("music", {})
-# 只有一段（或兩段很短）時，預設的「中段小聲」區間會反向，gain 曲線就非單調、np.interp 會亂插
+# ---------- music: 只放「你（模型）生成的配樂」；spec 沒寫 music 就完全不加聲音 ----------
+mu = spec.get("music", {}) or {}
+MUSIC_FILE = mu.get("file")               # 自己生成的配樂檔（wav/mp3/flac），相對 spec 或絕對路徑
+MUSIC = bool(mu) or bool(MUSIC_FILE)
+if not MUSIC:
+    print("配樂：沒有（spec 沒寫 music）→ 只輸出原聲，不加入任何聲音")
+
+srf = 48000
+
+# 音量曲線的關鍵時間點（只有一段或總長很短時要防呆，否則 np.interp 會亂插）
 _last = f"S{max(0, len(SEGS) - 1)}"
 loud_until = when(mu.get("loud_until", f"S{min(1, len(SEGS) - 1)}"))
 loud_from = when(mu.get("loud_from", _last))
@@ -135,31 +143,71 @@ if loud_from - loud_until < 2.0:          # 沒有足夠空間做「小聲的中
     loud_until = loud_from = TOTAL / 2
 if TOTAL <= 3.0:
     loud_until = loud_from = TOTAL * 0.6
-sr = 48000; tt_ = np.arange(int(sr * (TOTAL + 0.5))) / sr
-prog = [[220.0, 261.63, 329.63], [174.61, 220.0, 261.63], [196.0, 261.63, 329.63], [196.0, 246.94, 293.66]]  # Am F C G
-bass = [110.0, 87.31, 130.81, 98.0]
-bar = 4.0; out = np.zeros_like(tt_)
-nb = int(np.ceil(TOTAL / bar))
-for i in range(nb):
-    last = i == nb - 1
-    ch, b = (prog[0], bass[0]) if last else (prog[i % 4], bass[i % 4])
-    s0, L = i * bar, (TOTAL - i * bar + 0.5) if last else bar + 1.5
-    m = (tt_ >= s0) & (tt_ < s0 + L); x = tt_[m] - s0
-    env = np.minimum(1, x / 1.2) * np.clip((L - x) / 1.5, 0, 1)
-    out[m] += (sum(np.sin(2 * np.pi * f * x) for f in ch) * 0.22 + np.sin(2 * np.pi * b * x) * 0.3) * env
-    for j, f in enumerate(ch + [ch[1] * 2] if not last else [ch[0] * 2]):   # soft plucks
-        p0 = s0 + j * bar / 4; pm = (tt_ >= p0) & (tt_ < p0 + 2.0); px = tt_[pm] - p0
-        out[pm] += (np.sin(2 * np.pi * f * 2 * px) + 0.2 * np.sin(2 * np.pi * f * 4 * px)) * np.exp(-px * 2.6) * 0.12 * np.minimum(1, px / 0.01)
-xp = np.array([0, 1.5, loud_until - 1.0, loud_until + 1.5, loud_from - 1.5, loud_from + 0.5, TOTAL - 3.0, TOTAL], float)
-fp = np.array([0, 1, 1, bed, bed, 0.9, 0.9, 0], float)
-xp = np.clip(xp, 0, max(TOTAL, 1e-3))
-xp = np.maximum.accumulate(xp)            # np.interp 要求 xp 遞增，否則會靜默亂插
-keep = np.concatenate(([True], np.diff(xp) > 1e-6))
-gain = np.interp(tt_, xp[keep], fp[keep])
-out = out * gain; out /= np.abs(out).max() + 1e-9; out *= 0.5
-with wave.open(f"{W}/music.wav", "wb") as w:
-    w.setnchannels(2); w.setsampwidth(2); w.setframerate(sr)
-    w.writeframes((np.stack([out, np.roll(out, 240)], 1) * 32767).astype(np.int16).tobytes())
+
+
+def fatal_audio(msg):
+    raise SystemExit("配樂錯誤：" + msg)
+
+
+def music_curve(n):
+    """開場大聲、中段 bed、結尾淡出。只用來套配樂軌，不會碰原聲。"""
+    tt = np.arange(n) / srf
+    xp = np.array([0, 1.5, loud_until - 1.0, loud_until + 1.5, loud_from - 1.5, loud_from + 0.5, TOTAL - 3.0, TOTAL], float)
+    fp = np.array([0, 1, 1, bed, bed, 0.9, 0.9, 0], float)
+    xp = np.clip(xp, 0, max(TOTAL, 1e-3)); xp = np.maximum.accumulate(xp)
+    keep = np.concatenate(([True], np.diff(xp) > 1e-6))
+    return np.interp(tt, xp[keep], fp[keep])
+
+
+def write_music(track):
+    with wave.open(f"{W}/music.wav", "wb") as w:
+        w.setnchannels(2); w.setsampwidth(2); w.setframerate(srf)
+        w.writeframes((np.clip(track, -1, 1) * 32767).astype(np.int16).tobytes())
+
+
+if not MUSIC:
+    write_music(np.zeros((int(srf * (TOTAL + 0.5)), 2)))       # 全零軌，混音時等於沒有配樂
+elif MUSIC_FILE:
+    src = MUSIC_FILE if os.path.isabs(MUSIC_FILE) else os.path.join(os.path.dirname(os.path.abspath(sys.argv[1])), MUSIC_FILE)
+    if not os.path.exists(src):
+        fatal_audio(f"找不到 {src}。要有配樂就自己生成一段放進來；不要有配樂就拿掉 spec 的 music。")
+    p = subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", src, "-t", f"{TOTAL + 0.5:.3f}", "-ar", str(srf), "-ac", "2",
+                        "-c:a", "pcm_s16le", f"{W}/music_raw.wav"], capture_output=True, text=True)
+    if p.returncode != 0:
+        fatal_audio(f"讀不進來 {src}：{p.stderr.strip()[:200]}")
+    with wave.open(f"{W}/music_raw.wav", "rb") as w:
+        a = np.frombuffer(w.readframes(w.getnframes()), np.int16).astype(float) / 32768.0
+        a = a.reshape(-1, w.getnchannels()).mean(1)
+    n = int(srf * (TOTAL + 0.5))
+    if len(a) < n:
+        a = np.pad(a, (0, n - len(a)))                        # 比片短就補靜音，配樂不能決定成片長度
+    a = a[:n]
+    peak = float(np.max(np.abs(a)))
+    if peak < 1e-3:
+        fatal_audio(f"{src} 幾乎無聲（峰值 {20 * np.log10(peak + 1e-9):.0f} dB）——那不算配樂")
+    a = a / peak * music_curve(n)
+    print(f"配樂：使用你生成的檔案 {os.path.basename(src)}")
+    write_music(np.stack([a, a], 1))
+else:
+    # 沒有給檔案的 music：用內建合成器做和弦墊＋撥弦，曲線照 music_curve
+    tt_ = np.arange(int(srf * (TOTAL + 0.5))) / srf
+    prog = [[220.0, 261.63, 329.63], [174.61, 220.0, 261.63], [196.0, 261.63, 329.63], [196.0, 246.94, 293.66]]  # Am F C G
+    bass = [110.0, 87.31, 130.81, 98.0]
+    bar = 4.0; out = np.zeros_like(tt_)
+    nb = int(np.ceil(TOTAL / bar))
+    for i in range(nb):
+        last = i == nb - 1
+        ch, b = (prog[0], bass[0]) if last else (prog[i % 4], bass[i % 4])
+        s0, L = i * bar, (TOTAL - i * bar + 0.5) if last else bar + 1.5
+        m = (tt_ >= s0) & (tt_ < s0 + L); x = tt_[m] - s0
+        env = np.minimum(1, x / 1.2) * np.clip((L - x) / 1.5, 0, 1)
+        out[m] += (sum(np.sin(2 * np.pi * f * x) for f in ch) * 0.22 + np.sin(2 * np.pi * b * x) * 0.3) * env
+        for j, f in enumerate(ch + [ch[1] * 2] if not last else [ch[0] * 2]):   # soft plucks
+            p0 = s0 + j * bar / 4; pm = (tt_ >= p0) & (tt_ < p0 + 2.0); px = tt_[pm] - p0
+            out[pm] += (np.sin(2 * np.pi * f * 2 * px) + 0.2 * np.sin(2 * np.pi * f * 4 * px)) * np.exp(-px * 2.6) * 0.12 * np.minimum(1, px / 0.01)
+    out = out / (np.abs(out).max() + 1e-9) * music_curve(len(tt_)) * 0.5
+    print("配樂：使用內建合成器（music 區塊未指定 file）")
+    write_music(np.stack([out, np.roll(out, 240)], 1))
 
 # ---------- preview frames ----------
 if "--preview" in sys.argv:
@@ -224,16 +272,18 @@ for i in range(1, len(SEGS)):
     fc.append(f"[{aprev}][a{i}]acrossfade=d={fd}:c1=qsin:c2=qsin[ax{i}]")
     vprev, aprev, acc = f"vx{i}", f"ax{i}", off + SEGS[i]["dur"]
 mi = len(SEGS)
-fc.append(f"[{aprev}]asplit[dlg][key]")
-fc.append(f"[{mi}:a]volume=1.0[mus]")
-# 舊版 threshold=0.05 + makeup=1：環境音一進來就把配樂全程壓低，聽起來像「只有配樂、沒有原聲」。
-# 現在只在原聲夠大時把配樂壓到 bed 以下，沒聲音的段落配樂照常跑。
-fc.append(f"[mus][key]sidechaincompress=threshold=0.12:ratio=4:attack=50:release=800,volume={mu.get('bed', 0.3):.2f}[duck]")
 _fo = max(0.0, min(2.5, TOTAL * 0.5))
-# 有音軌的段落原聲提高 2.5 dB（沒音軌的地方只有配樂，不補）
-fc.append("[dlg]volume=2.5dB[dlgv]")
-fc.append(f"[dlgv][duck]amix=inputs=2:normalize=0:duration=first,loudnorm=I=-14:TP=-1.5:LRA=11,aresample=48000,"
-          f"afade=t=out:st={max(0.0, TOTAL - _fo):.3f}:d={_fo:.3f}[aout]")
+_MIX = "loudnorm=I=-14:TP=-1.5:LRA=11,aresample=48000," + f"afade=t=out:st={max(0.0, TOTAL - _fo):.3f}:d={_fo:.3f}[aout]"
+if not MUSIC:
+    # 沒有配樂：只輸出原聲，不做側鏈、不混任何東西，只調到 -14 LUFS 並淡出
+    fc.append(f"[{aprev}]volume=6dB,dynaudnorm=f=250:g=5:p=0.9:m=6,{_MIX}")   # 環境音小又忽大忽小：先推一口氣，再做輕微自動增益
+else:
+    fc.append(f"[{aprev}]asplit[dlg][key]")
+    fc.append(f"[{mi}:a]volume=1.0[mus]")
+    # 只在原聲夠大時把配樂壓到 bed 以下，沒聲音的段落配樂照常跑
+    fc.append(f"[mus][key]sidechaincompress=threshold=0.12:ratio=4:attack=50:release=800,volume={mu.get('bed', 0.3):.2f}[duck]")
+    fc.append("[dlg]volume=2.5dB[dlgv]")          # 有音軌的段落原聲提高一點
+    fc.append(f"[dlgv][duck]amix=inputs=2:normalize=0:duration=first,{_MIX}")
 fc.append(f"[{vprev}]ass={W}/subs.ass,fade=t=out:st={TOTAL - 1.2:.3f}:d=1.2[vout]")
 if spec.get("_preview"): fc.append("[aout]anullsink")
 open(f"{W}/graph.txt", "w").write(";\n".join(fc))
