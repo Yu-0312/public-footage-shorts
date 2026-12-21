@@ -218,7 +218,7 @@ def verify_video(path,spec,preflight=None):
         if blacks: warnings.append({'name':'dark_intervals','detail':blacks,'action':'inspect frames; may be intended dark footage, transitions or end card'})
         for source,fp in preflight['source_fingerprints'].items():
             check('source_unchanged',sha256(source)==fp['sha256'],source)
-    except (OSError,ValueError,KeyError,StopIteration,subprocess.SubprocessError) as e:
+    except (OSError,ValueError,KeyError,ArithmeticError,StopIteration,subprocess.SubprocessError) as e:
         check('inspection',False,str(e))
     return {'schema_version':VERSION,'passed':bool(checks) and all(c['passed'] for c in checks),
             'checks':checks,'warnings':warnings,'visual_review_required':True}

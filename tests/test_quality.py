@@ -91,6 +91,14 @@ class MediaTests(unittest.TestCase):
     def test_source_duration(self):
         self.s['segments'][1]['out']=50
         with self.assertRaisesRegex(QualityError,'source duration'):validate_spec(self.s)
+    def test_invalid_frame_rate_is_a_gate_failure(self):
+        preflight=validate_spec(self.s)
+        info=probe(self.root_case/'source.mp4')
+        next(s for s in info['streams'] if s['codec_type']=='video')['avg_frame_rate']='0/0'
+        with mock.patch('quality.probe',return_value=info):
+            result=verify_video(self.root_case/'source.mp4',self.s,preflight)
+        self.assertFalse(result['passed'])
+        self.assertTrue(any(c['name']=='inspection' and not c['passed'] for c in result['checks']))
     def test_prepared_media_reused_across_builds(self):
         # yuv444p forces preparation; two independent builds must share only
         # the prepared media cache, not subtitles/music/candidate files.
