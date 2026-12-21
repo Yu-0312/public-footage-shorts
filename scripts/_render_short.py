@@ -36,8 +36,10 @@ Spec (all times in seconds):
 """
 import json, os, re, subprocess, sys, wave
 import numpy as np
+from quality import policy
 
 spec = json.load(open(sys.argv[1]))
+QUALITY = policy(spec)
 MD = spec.get("media_dir", ".")
 W = os.path.abspath(spec.get("work_dir", "work")); os.makedirs(W, exist_ok=True)
 SEGS = spec["segments"]
@@ -286,7 +288,7 @@ for i in range(1, len(SEGS)):
     vprev, aprev, acc = f"vx{i}", f"ax{i}", off + SEGS[i]["dur"]
 mi = len(SEGS)
 _fo = max(0.0, min(2.5, TOTAL * 0.5))
-_MIX = "loudnorm=I=-14:TP=-1.5:LRA=11,aresample=48000," + f"afade=t=out:st={max(0.0, TOTAL - _fo):.3f}:d={_fo:.3f}[aout]"
+_MIX = f"loudnorm=I={QUALITY['target_lufs']}:TP=-1.5:LRA=11,aresample=48000," + f"afade=t=out:st={max(0.0, TOTAL - _fo):.3f}:d={_fo:.3f}[aout]"
 if not MUSIC:
     # 沒有配樂：只輸出原聲，不做側鏈、不混任何東西，只調到 -14 LUFS 並淡出
     fc.append(f"[{aprev}]volume=6dB,dynaudnorm=f=250:g=5:p=0.9:m=6,{_MIX}")   # 環境音小又忽大忽小：先推一口氣，再做輕微自動增益

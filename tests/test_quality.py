@@ -105,6 +105,13 @@ class MediaTests(unittest.TestCase):
         self.assertEqual(self.invoke(),1);self.assertEqual(final.read_bytes(),b'previous verified release')
         log=[json.loads(x) for x in (self.root_case/'build-work/build_log.jsonl').read_text().splitlines()]
         self.assertEqual(log[-1]['status'],'blocked')
+    def test_requested_loudness_is_applied(self):
+        self.s['quality']={'target_lufs':-20,'why':'explicit quieter delivery request'}
+        self.assertEqual(self.invoke(),0)
+        log=[json.loads(x) for x in (self.root_case/'build-work/build_log.jsonl').read_text().splitlines()]
+        report=json.loads(Path(log[-1]['verification']).read_text())
+        loud=next(c for c in report['checks'] if c['name']=='loudness')
+        self.assertTrue(loud['passed']);self.assertLess(float(loud['detail']['integrated_lufs']),-17)
     def test_render_fault_is_blocked(self):
         # Inject a real wrong-size/wrong-duration candidate; keep the real verifier.
         final=Path(self.s['output']);final.write_bytes(b'previous verified release')
