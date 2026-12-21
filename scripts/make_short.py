@@ -36,7 +36,8 @@ def main():
         preflight=validate_spec(spec)
         (run_dir/'preflight.json').write_text(json.dumps(preflight,ensure_ascii=False,indent=2),encoding='utf-8')
         record['source_fingerprints']=preflight['source_fingerprints']
-        render_spec=dict(spec,output=str(run_dir/'candidate.mp4'),work_dir=str(run_dir/'render'))
+        render_spec=dict(spec,output=str(run_dir/'candidate.mp4'),work_dir=str(run_dir/'render'),
+                         media_cache_dir=str(root/'media'))
         (run_dir/'render-spec.json').write_text(json.dumps(render_spec,ensure_ascii=False,indent=2),encoding='utf-8')
         cmd=[sys.executable,str(Path(__file__).with_name('_render_short.py')),str(run_dir/'render-spec.json')]
         if args.preview: cmd+=['--preview',args.preview]

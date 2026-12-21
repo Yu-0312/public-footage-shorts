@@ -226,7 +226,7 @@ MEDIA, HAVE_AUDIO = {}, {}
 for s in SEGS:
     if s["kind"] != "card" and s["file"] not in MEDIA:
         raw_path = os.path.join(MD, s["file"])
-        MEDIA[s["file"]] = prepare(raw_path, f"{W}/media")
+        MEDIA[s["file"]] = prepare(raw_path, spec.get('media_cache_dir', f"{W}/media"))
         # prep_media 會替「沒有音軌」的檔補一條全零音軌，所以不能看轉好的檔，要看原始檔
         p = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "a", "-show_entries", "stream=index",
                             "-of", "csv=p=0", raw_path], capture_output=True, text=True)

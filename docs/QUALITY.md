@@ -70,6 +70,10 @@ verification or failure report. Source fingerprints bind the checked input to
 the render; sources changing during production fail verification. A successful
 record includes the final file's SHA-256. Match this digest when handing off.
 
+Only converted media is shared between builds, in `work_dir/media/`, so unchanged
+HDR/VFR inputs do not need conversion again on every revision. Subtitle, music,
+graph and candidate files remain isolated per build.
+
 `build_log.jsonl` and `BUILD_LOG.md` at `work_dir` record starts and terminal
 states (`passed`, `blocked`, `preview`). Starts without a terminal event expose
 an interrupted/killed process. Appends and Markdown summary generation use a

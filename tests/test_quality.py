@@ -91,6 +91,20 @@ class MediaTests(unittest.TestCase):
     def test_source_duration(self):
         self.s['segments'][1]['out']=50
         with self.assertRaisesRegex(QualityError,'source duration'):validate_spec(self.s)
+    def test_prepared_media_reused_across_builds(self):
+        # yuv444p forces preparation; two independent builds must share only
+        # the prepared media cache, not subtitles/music/candidate files.
+        ff('-i',self.root/'source.mp4','-c:v','libx264','-preset','ultrafast',
+           '-pix_fmt','yuv444p','-c:a','copy',self.root_case/'source.mp4')
+        self.assertEqual(self.invoke(),0)
+        cache=self.root_case/'build-work/media'
+        prepared=list(cache.glob('*.mp4'));self.assertEqual(len(prepared),1)
+        before=prepared[0].stat().st_mtime_ns
+        self.assertEqual(self.invoke(),0)
+        self.assertEqual(prepared[0].stat().st_mtime_ns,before)
+        log=[json.loads(x) for x in (self.root_case/'build-work/build_log.jsonl').read_text().splitlines()]
+        passed=[x for x in log if x['status']=='passed']
+        self.assertEqual(len(passed),2);self.assertNotEqual(passed[0]['build_dir'],passed[1]['build_dir'])
     def test_normal_delivery_and_log(self):
         self.assertEqual(self.invoke(),0)
         out=Path(self.s['output']);self.assertTrue(out.exists())
