@@ -15,6 +15,10 @@ description: Edit a vertical (9:16) short with bilingual 繁中/English subtitle
 | `scripts/prep_media.py` | 檢查並修正素材格式（HDR、10-bit、可變幀率、旋轉、沒音軌…），沒問題的檔不動 |
 | `scripts/cut_energy.py` | 量人聲頻段音量，找不會切到字的剪點 |
 | `scripts/contact_sheet.sh` | 做帶時間碼的縮圖牆，讓 Claude 看素材挑畫面 |
+| `scripts/quality.py` | 規格、字幕閱讀時間／重疊、來源紀錄、實際影片的阻斷式驗收 |
+| `scripts/verify_short.py` | 單獨複驗已輸出的影片，失敗回傳非零退出碼 |
+
+`make_short.py` 是製片入口；`_render_short.py` 是內部渲染器，不可直接當交付入口。
 
 範例 spec 在 `examples/`。
 
@@ -30,7 +34,7 @@ description: Edit a vertical (9:16) short with bilingual 繁中/English subtitle
 ⑤ 把決定寫成 spec.json：幾段、哪個檔、從幾秒到幾秒、什麼版型、字幕、要不要配樂
         │
         ▼  （腳本 make_short.py，不判斷內容、不重排順序）
-⑥ 一次 ffmpeg 編碼：裁切／版型 → 溶接 → 字幕 → 混音 → 音量正規化 → 輸出 out/*.mp4
+⑥ 規格預檢 → 暫存 FFmpeg 渲染 → 阻斷式驗收 → 通過後才交付 out/*.mp4
         │
         ▼  （模型）
 ⑦ 抽格看畫面、量響度、量剪點跳動 → 有問題就改 spec 重跑
@@ -39,6 +43,8 @@ description: Edit a vertical (9:16) short with bilingual 繁中/English subtitle
 - **①②④⑤⑦ 是模型的判斷**：腳本完全不會解讀你的文字，也不會自己挑畫面。寫進 spec 的段落順序就是成片順序。
 - **⑤→⑥ 是腳本**：你只要改 spec 再跑一次，成片就跟著變；同一份 spec 重跑得到同樣的片。
 - 所有時間碼都是「原始素材檔的時間」，不是段落內的秒數。
+- 素材與輸出路徑維持相對「執行命令的目錄」，不是相對 spec 所在目錄。
+- 每次製片使用獨立 `work_dir/builds/<build_id>/`，避免兩次製片的字幕、配樂或快取互相覆蓋。
 
 ## 1. 聲音規則：原聲優先，配樂只能自己生成
 
@@ -136,7 +142,12 @@ Pexels、Pixabay 不需要 API key 也能在網頁上找，但下載連結要從
 - 字幕若有明顯聽打錯誤（例如 sands 應為 signs），英文照正確內容寫。
 
 ## 8. 寫 spec、預覽、輸出
-spec 格式見 `scripts/make_short.py` 開頭說明與 `examples/`。
+spec 格式見 `examples/` 與 `docs/QUALITY.md`。
+
+- **`sources` 是必要欄位**：每個素材檔都有 `file`、`url`、`credit`、`license`；這是可追溯紀錄，程式不會替你判斷授權是否有效。來源署名必須出現在最後的 CREDIT 字卡。
+- 最後一段是 `card`；CREDIT 字卡要在結尾卡內持續至少 1.8 秒（結尾卡更短時，至少涵蓋整張卡）。
+- 雙語字幕每句至少 0.6 秒；繁中不超過 12 字／秒，英文不超過 25 字元／秒；過長或重疊就改斷句與剪接，不能直接繞過檢查。這些是可設定的製作預設，並非留存率研究的結論。
+- 特殊需求可用 `quality` 記錄數值覆寫，**必須附 `why`**，會連同規格存進製作紀錄。
 
 - 版型 kind：box（16:9 置中＋模糊放大背景）、silent（box 但靜音）、crop（裁畫中畫的一格，fg_top 控制位置）、rotate（側裝鏡頭轉直）、card（深色結尾卡）。
 - **原音**：除了 silent 或寫了 `mute: true`，所有版型都保留素材原音。素材本身沒音軌時，終端會印出「這段只有配樂」，交付時要說明。環境音（浪聲、風聲、街聲）比人聲小很多，容易被配樂蓋掉：想要它清楚，把該段 `volume` 調到 1.2～1.5，不要只靠配樂變小。
@@ -156,6 +167,19 @@ spec 格式見 `scripts/make_short.py` 開頭說明與 `examples/`。
 7. 文字一律用固定座標（\an8\pos），否則字幕引擎會在轉場時把重疊的字推開。
 
 ## 10. 驗收（用數字，不靠感覺）
+`make_short.py` 會自動先檢查規格，再驗收實際渲染。任一硬性檢查失敗就退出 1，候選片留在 build 工作目錄，**不會覆蓋指定的正式成片**。指定路徑如已有舊版合格片會保留，務必用最新紀錄的 `output_sha256` 確認要交付的版本。
+
+會阻擋交付的項目：素材／來源紀錄缺失、來源時間越界、字幕停留不足／讀速過快／預估行數過多／重疊、缺結尾署名、1080×1920／30fps／yuv420p 不符、成片長度偏差、影音軌長度偏差、缺音軌／無可聽音訊、響度與真峰值不符、完整解碼失敗、製片期間素材內容改變。
+
+每次嘗試留下：`spec.json`、`preflight.json`、`renderer.log`、`verification.json`（渲染後）或 `failure.json`。`work_dir/build_log.jsonl` 與 `BUILD_LOG.md` 記錄開始、通過、失敗、耗時、規格與輸入雜湊、交付檔雜湊。預覽記為 `preview`，不當成合格成片。
+
+單獨複驗：
+```bash
+python3 scripts/verify_short.py spec.json out/video.mp4 --report work/recheck.json
+```
+
+自動驗收通過後仍要人工看畫面、聽聲音；估算文字空間不等於實際字型邊界，人臉遮擋、敘事品質、翻譯真實性與剪點語意仍需看素材確認。
+
 - 抽 4～6 格（開場、最滿的字幕、每種版型、結尾卡）看字有沒有蓋到臉、被推開、看不清。
 - 響度：`ffmpeg -i out.mp4 -af ebur128 -f null -` → Integrated 約 -14 LUFS。
 - 每個剪點前後 ±0.3 秒、相鄰 50ms 的最大音量跳動：硬切常見 10～18 dB，處理後應在 3～5 dB；若仍高，看是不是原片的自然停頓。

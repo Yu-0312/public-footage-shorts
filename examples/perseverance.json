@@ -2,7 +2,7 @@
  "output": "out/Perseverance_毅力號登陸火星_9x16.mp4",
  "media_dir": "raw",
  "layout": {
-  "sub_zh_top": 1385,
+  "sub_zh_top": 1250,
   "sub_en_bottom": 250
  },
  "segments": [
@@ -74,13 +74,13 @@
   {
    "file": "nasa_mars_landing.mp4",
    "in": 188.6,
-   "out": 193.0,
+   "out": 192.36,
    "kind": "box",
    "fade": 0.3
   },
   {
    "file": "nasa_mars_landing.mp4",
-   "in": 192.7,
+   "in": 192.06,
    "out": 198.2,
    "kind": "box",
    "fade": 1.0
@@ -295,5 +295,14 @@
   "loud_until": "S0+1.5",
   "loud_from": "S5+2.0",
   "bed": 0.22
- }
+ },
+ "sources": [
+  {
+   "file": "nasa_mars_landing.mp4",
+   "url": "https://images.nasa.gov/details/JPL-20210222-M2020f-0001-Perseverance%20Rover%E2%80%99s%20Descent%20and%20Touchdown%20on%20Mars",
+   "credit": "NASA/JPL-Caltech",
+   "license": "NASA educational/informational use; source credit; no endorsement; exclude third-party copyrighted material",
+   "license_url": "https://www.nasa.gov/nasa-brand-center/images-and-media/"
+  }
+ ]
 }

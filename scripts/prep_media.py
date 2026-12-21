@@ -18,7 +18,9 @@ until the source changes. Times you read off a player for the original stay vali
 make_short.py calls this automatically for every file in a spec, so this command is only needed
 to look at the footage first (contact sheets, crop coordinates): measure on the files it returns.
 """
+import hashlib
 import json, os, subprocess, sys
+import uuid
 
 TARGET_FPS = 30
 
@@ -141,19 +143,32 @@ def prepare(path, out_dir="work/media", verbose=True):
         if verbose: print(f"  {os.path.basename(path)}: {describe(rep)}")
         return path
     os.makedirs(out_dir, exist_ok=True)
-    stem = os.path.splitext(os.path.basename(path))[0]
+    # Different directories (and .mov/.mp4 with the same stem) must not share
+    # a cache entry. Version the recipe too, so filter changes invalidate it.
+    identity = os.path.realpath(path)
+    suffix = hashlib.sha256(identity.encode()).hexdigest()[:20]
+    stem = os.path.splitext(os.path.basename(path))[0] + '-' + suffix
     out, meta = os.path.join(out_dir, stem + ".mp4"), os.path.join(out_dir, stem + ".prep.json")
-    st = os.stat(path); key = {"src": os.path.abspath(path), "mtime": st.st_mtime, "size": st.st_size, "fps": TARGET_FPS}
-    if os.path.exists(out) and os.path.exists(meta) and json.load(open(meta)).get("key") == key:
+    st = os.stat(path); key = {"src": identity, "mtime_ns": st.st_mtime_ns, "size": st.st_size, "fps": TARGET_FPS, "recipe": 2}
+    cached = None
+    try:
+        with open(meta) as f: cached = json.load(f)
+    except (OSError, ValueError):
+        pass
+    if os.path.exists(out) and isinstance(cached, dict) and cached.get("key") == key:
         if verbose: print(f"  {os.path.basename(path)}: {describe(rep)}（沿用已轉好的檔）")
         return out
     if verbose: print(f"  {os.path.basename(path)}: {describe(rep)} → 轉檔中…", flush=True)
-    tmp = out[:-4] + ".tmp.mp4"
+    tmp = out[:-4] + '.' + uuid.uuid4().hex + ".tmp.mp4"
     r = subprocess.run(build_cmd(rep, tmp), capture_output=True, text=True)
     if r.returncode != 0:
+        if os.path.exists(tmp): os.unlink(tmp)
         raise RuntimeError(f"{path}: conversion failed\n{r.stderr[-1500:]}")
     os.replace(tmp, out)
-    json.dump({"key": key, "report": rep}, open(meta, "w"), ensure_ascii=False, indent=1)
+    meta_tmp = meta + '.' + uuid.uuid4().hex + '.tmp'
+    with open(meta_tmp, 'w') as f:
+        json.dump({"key": key, "report": rep}, f, ensure_ascii=False, indent=1)
+    os.replace(meta_tmp, meta)
     return out
 
 
@@ -161,6 +176,7 @@ if __name__ == "__main__":
     args = [a for a in sys.argv[1:] if not a.startswith("--")]
     if not args:
         print(__doc__); sys.exit(1)
+    failed = False
     for p in args:
         if os.path.isdir(p) or os.path.basename(p).startswith("."):
             continue
@@ -170,5 +186,7 @@ if __name__ == "__main__":
                 print(f"  {os.path.basename(p)}: {rep['codec']} {rep['size']} {rep['fps']}fps {rep['duration']}s — {describe(rep)}")
             else:
                 print("   →", prepare(p))
-        except RuntimeError as e:
+        except (RuntimeError, OSError, ValueError) as e:
             print("  ✗", e)
+            failed = True
+    sys.exit(1 if failed else 0)

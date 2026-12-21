@@ -42,7 +42,7 @@
    "in": 89.0,
    "out": 99.58,
    "kind": "box",
-   "fade": 0.3
+   "fade": 0.15
   },
   {
    "file": "nasa_01_crew_talks.mp4",
@@ -240,5 +240,35 @@
   "loud_until": "S2",
   "loud_from": "S6",
   "bed": 0.28
- }
+ },
+ "sources": [
+  {
+   "file": "nasa_01_crew_talks.mp4",
+   "url": "https://images.nasa.gov/details/jsc2026m000054_Artemis_II_Crew_Talks_about_the_Moon_AVAIL",
+   "credit": "NASA",
+   "license": "NASA educational/informational use; source credit; no endorsement; exclude third-party copyrighted material",
+   "license_url": "https://www.nasa.gov/nasa-brand-center/images-and-media/"
+  },
+  {
+   "file": "nasa_02_launch_slowmo.mp4",
+   "url": "https://images.nasa.gov/details/KSC%20ART%20II%20Cause%20Way%20Launch%20low%20angle",
+   "credit": "NASA",
+   "license": "NASA educational/informational use; source credit; no endorsement; exclude third-party copyrighted material",
+   "license_url": "https://www.nasa.gov/nasa-brand-center/images-and-media/"
+  },
+  {
+   "file": "nasa_03_orion_liftoff.mp4",
+   "url": "https://images.nasa.gov/details/art002m1200912222_Liftoff_1",
+   "credit": "NASA",
+   "license": "NASA educational/informational use; source credit; no endorsement; exclude third-party copyrighted material",
+   "license_url": "https://www.nasa.gov/nasa-brand-center/images-and-media/"
+  },
+  {
+   "file": "nasa_05_splashdown.mp4",
+   "url": "https://images.nasa.gov/details/A2%20chutes%20to%20splashdown",
+   "credit": "NASA",
+   "license": "NASA educational/informational use; source credit; no endorsement; exclude third-party copyrighted material",
+   "license_url": "https://www.nasa.gov/nasa-brand-center/images-and-media/"
+  }
+ ]
 }

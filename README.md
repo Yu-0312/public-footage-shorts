@@ -9,7 +9,7 @@
 **Claude Code**：把整個資料夾放到 `~/.claude/skills/public-footage-shorts/`（個人）或專案的 `.claude/skills/public-footage-shorts/`。
 
 ```bash
-git clone https://github.com/<你的帳號>/public-footage-shorts.git ~/.claude/skills/public-footage-shorts
+    git clone https://github.com/Yu-0312/public-footage-shorts.git ~/.claude/skills/public-footage-shorts
 ```
 
 **Claude 網頁版／桌面版**：把資料夾壓成 zip，在 Skill 設定頁上傳。
@@ -34,6 +34,11 @@ python3 scripts/make_short.py examples/perseverance.json                  # 輸�
 ```
 
 ## 範例
+
+製片現在會先跑規格預檢，渲染到獨立工作目錄，再驗收實際影片。檢查失敗不會交付或覆蓋正式影片，退出碼為 1；製作紀錄在 `work_dir/build_log.jsonl` 與 `BUILD_LOG.md`。每個素材必須在 spec 的 `sources` 中記錄來源、署名與使用條件。詳細規格、預設門檻與升級方式見 [QUALITY.md](docs/QUALITY.md)。
+
+    python3 scripts/verify_short.py spec.json out/video.mp4 --report work/recheck.json
+    python3 -m unittest discover -s tests -v
 
 `examples/` 裡有兩份實際用過的 spec。素材沒有放在這個 repo 裡，請依 `examples/SOURCES.md` 自行從 NASA 下載到 `raw/`。
 
